@@ -761,6 +761,39 @@ function animateTerminal() {
 // Shift+T = teacher shortcut to open hack overlay anytime
 document.addEventListener('keydown', e => { if(e.shiftKey && e.key==='T') showHack(); });
 
+// Shift+R → open intro in fullscreen iframe
+document.addEventListener('keydown', (e) => {
+  if (e.shiftKey && e.key.toLowerCase() === 'r') {
+    openIntroFrame();
+  }
+});
+
+function openIntroFrame() {
+  // prevent duplicate
+  if (document.getElementById('intro-frame')) return;
+
+  // create iframe
+  const frame = document.createElement('iframe');
+  frame.id = 'intro-frame';
+  frame.src = 'intro.html';
+
+  // fullscreen styles
+  frame.style.position = 'fixed';
+  frame.style.top = '0';
+  frame.style.left = '0';
+  frame.style.width = '100vw';
+  frame.style.height = '100vh';
+  frame.style.border = 'none';
+  frame.style.zIndex = '999999';
+  frame.style.background = '#000';
+
+  // add to page
+  document.body.appendChild(frame);
+
+  // optional: disable scrolling behind
+  document.body.style.overflow = 'hidden';
+}
+
 toggleMode('register')
 </script>
 </body>
