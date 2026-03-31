@@ -1,11 +1,767 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Navirox – Quiz Sécurité</title>
+<link rel="icon" href="icon.png" type="image/x-icon">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d0f14; --surface: #141720; --surface2: #1c2030; --border: #2a2f42;
+    --accent: #00e5ff; --accent2: #ff3c6e; --green: #00ff88; --yellow: #ffd600;
+    --text: #e8eaf0; --muted: #6b7280; --browser-bar: #1a1d27;
+    --browser-top: #12141e; --ext-red: #ff2a2a;
+  }
+  body {
+    background: var(--bg); font-family: 'Syne', sans-serif; color: var(--text);
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 20px; overflow-x: hidden;
+  }
+  .browser-wrap {
+    width: 100%; max-width: 1300px; border-radius: 12px; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,.7), 0 0 0 1px var(--border);
+    animation: fadeUp .6s ease both;
+  }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+
+  .browser-chrome { background: var(--browser-top); border-bottom: 1px solid var(--border); }
+  .browser-titlebar { display:flex; align-items:center; gap:12px; padding:10px 14px 6px; }
+  .dots { display:flex; gap:6px; }
+  .dot { width:12px; height:12px; border-radius:50%; }
+  .dot.red{background:#ff5f57} .dot.yellow{background:#ffbd2e} .dot.green{background:#28c840}
+  .browser-tabs { display:flex; align-items:flex-end; padding:0 14px; gap:2px; }
+  .tab {
+    background:var(--surface); border:1px solid var(--border); border-bottom:none;
+    border-radius:8px 8px 0 0; padding:6px 16px; font-size:12px; color:var(--text);
+    font-family:'JetBrains Mono',monospace; display:flex; align-items:center; gap:6px; min-width:160px;
+  }
+  .browser-addressbar {
+    background:var(--browser-bar); padding:8px 14px;
+    display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border);
+  }
+  .nav-btn { background:none; border:none; color:var(--muted); font-size:16px; cursor:pointer; padding:2px 6px; border-radius:4px; }
+  .nav-btn:hover { background:var(--surface2); color:var(--text); }
+  .url-bar {
+    flex:1; background:var(--surface2); border:1px solid var(--border); border-radius:20px;
+    padding:5px 14px; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text);
+    display:flex; align-items:center; gap:6px;
+  }
+  .url-lock{color:var(--green);font-size:11px} .url-text{color:var(--muted)} .url-text span{color:var(--text)}
+  .extensions { display:flex; align-items:center; gap:4px; }
+  .ext-icon {
+    width:28px; height:28px; border-radius:6px; background:var(--surface2);
+    border:1px solid var(--border); display:flex; align-items:center; justify-content:center;
+    font-size:14px; cursor:pointer; transition:all .2s; position:relative;
+  }
+  .ext-icon:hover { border-color:var(--accent); }
+  .ext-icon.evil { border-color:transparent; }
+  .ext-icon.evil.awake {
+    border-color:var(--ext-red); background:rgba(255,42,42,.15);
+    animation:evilPulse 1s ease infinite;
+  }
+  @keyframes evilPulse {
+    0%,100%{box-shadow:0 0 0 0 rgba(255,42,42,.4)} 50%{box-shadow:0 0 0 6px rgba(255,42,42,0)}
+  }
+  .ext-badge {
+    position:absolute; top:-4px; right:-4px; width:10px; height:10px;
+    background:var(--ext-red); border-radius:50%; display:none;
+  }
+  .ext-icon.evil.awake .ext-badge { display:block; }
+
+  .browser-content { background:var(--surface); min-height:780px; position:relative; overflow:hidden; }
+  .browser-content::before {
+    content:''; position:absolute; inset:0;
+    background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.03) 2px,rgba(0,0,0,.03) 4px);
+    pointer-events:none; z-index:10;
+  }
+
+  .screen {
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    padding:40px 24px; opacity:0; pointer-events:none; transition:opacity .4s ease;
+  }
+  .screen.active { opacity:1; pointer-events:all; }
+
+  /* WARNING BANNER */
+  .warning-banner {
+    background: linear-gradient(135deg, rgba(255,214,0,.08), rgba(255,214,0,.04));
+    border: 1px solid rgba(255,214,0,.35); border-radius: 10px;
+    padding: 13px 16px; margin-bottom: 20px;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .warn-icon { font-size:18px; flex-shrink:0; margin-top:2px; }
+  .warn-text { font-family:'JetBrains Mono',monospace; font-size:11.5px; line-height:1.6; color:var(--yellow); }
+  .warn-text strong { display:block; font-size:12.5px; margin-bottom:3px; }
+  .warn-text code { background:rgba(255,214,0,.15); padding:1px 5px; border-radius:4px; }
+
+  /* FORMS */
+  .login-box { width:100%; max-width:420px; text-align:center; }
+  .login-logo { font-size:40px; margin-bottom:8px; }
+  .login-title { font-size:28px; font-weight:800; color:var(--accent); letter-spacing:-1px; margin-bottom:4px; }
+  .login-sub { font-size:13px; color:var(--muted); margin-bottom:22px; font-family:'JetBrains Mono',monospace; }
+  .form-group { margin-bottom:13px; text-align:left; }
+  .form-group label {
+    display:block; font-size:11px; font-weight:600; color:var(--muted);
+    text-transform:uppercase; letter-spacing:.08em; margin-bottom:5px; font-family:'JetBrains Mono',monospace;
+  }
+  .form-group input {
+    width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:8px;
+    padding:10px 14px; color:var(--text); font-family:'JetBrains Mono',monospace; font-size:14px;
+    outline:none; transition:border-color .2s;
+  }
+  .form-group input:focus { border-color:var(--accent); }
+  .btn-primary {
+    width:100%; background:var(--accent); color:#000; border:none; border-radius:8px;
+    padding:12px; font-family:'Syne',sans-serif; font-size:15px; font-weight:700;
+    cursor:pointer; transition:all .2s; margin-top:6px;
+  }
+  .btn-primary:hover { background:#33eeff; transform:translateY(-1px); }
+  .btn-primary:disabled { opacity:.6; cursor:not-allowed; transform:none; }
+  .error-msg {
+    background:rgba(255,60,110,.12); border:1px solid var(--accent2); color:var(--accent2);
+    border-radius:8px; padding:10px 14px; font-size:12px; margin-top:12px;
+    font-family:'JetBrains Mono',monospace; display:none;
+  }
+  .success-msg {
+    background:rgba(0,255,136,.08); border:1px solid var(--green); color:var(--green);
+    border-radius:8px; padding:10px 14px; font-size:12px; margin-top:12px;
+    font-family:'JetBrains Mono',monospace; display:none;
+  }
+  .login-toggle { margin-top:16px; font-size:13px; color:var(--muted); }
+  .login-toggle a { color:var(--accent); cursor:pointer; }
+  .login-toggle a:hover { text-decoration:underline; }
+
+  /* WELCOME */
+  .welcome-inner { text-align:center; max-width:460px; }
+  .welcome-inner .wi { font-size:64px; margin-bottom:16px; }
+  .welcome-inner h2 { font-size:26px; font-weight:800; margin-bottom:10px; }
+  .welcome-inner p { font-size:14px; color:var(--muted); line-height:1.6; margin-bottom:28px; }
+  .start-btn {
+    background:var(--accent); color:#000; border:none; border-radius:8px;
+    padding:14px 36px; font-family:'Syne',sans-serif; font-size:16px; font-weight:700;
+    cursor:pointer; transition:all .2s;
+  }
+  .start-btn:hover { background:#33eeff; transform:translateY(-2px); }
+
+  /* QUIZ */
+  .quiz-inner { width:100%; max-width:620px; }
+  .quiz-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+  .quiz-progress-label { font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--muted); }
+  .quiz-score-badge {
+    background:var(--surface2); border:1px solid var(--border); border-radius:20px;
+    padding:4px 14px; font-size:13px; font-family:'JetBrains Mono',monospace; color:var(--accent);
+  }
+  .progress-bar-wrap { background:var(--surface2); border-radius:4px; height:6px; margin-bottom:24px; overflow:hidden; }
+  .progress-bar-fill {
+    height:100%; background:linear-gradient(90deg,var(--accent),var(--green));
+    border-radius:4px; transition:width .5s ease;
+  }
+  .question-num { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--accent); text-transform:uppercase; letter-spacing:.1em; margin-bottom:8px; }
+  .question-text { font-size:19px; font-weight:700; line-height:1.4; margin-bottom:22px; }
+  .options-grid { display:grid; gap:10px; }
+  .options-grid.abcd { grid-template-columns:1fr 1fr; }
+  .options-grid.tf   { grid-template-columns:1fr 1fr; }
+  .option-btn {
+    background:var(--surface2); border:1.5px solid var(--border); border-radius:10px;
+    padding:13px 16px; text-align:left; cursor:pointer; transition:all .18s;
+    display:flex; align-items:center; gap:12px;
+    font-family:'Syne',sans-serif; font-size:14px; color:var(--text);
+  }
+  .option-btn:hover:not(:disabled) { border-color:var(--accent); background:rgba(0,229,255,.06); transform:translateY(-1px); }
+  .option-key {
+    width:28px; height:28px; min-width:28px; border-radius:6px; background:var(--border);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:700;
+  }
+  .option-btn.correct { border-color:var(--green); background:rgba(0,255,136,.1); }
+  .option-btn.correct .option-key { background:var(--green); color:#000; }
+  .option-btn.wrong   { border-color:var(--accent2); background:rgba(255,60,110,.1); }
+  .option-btn.wrong .option-key   { background:var(--accent2); color:#fff; }
+  .option-btn:disabled { cursor:default; transform:none !important; }
+  .feedback-bar {
+    margin-top:14px; padding:12px 16px; border-radius:8px; font-size:12px;
+    font-family:'JetBrains Mono',monospace; display:none; line-height:1.5;
+  }
+  .feedback-bar.correct-fb { background:rgba(0,255,136,.08); border:1px solid var(--green); color:var(--green); }
+  .feedback-bar.wrong-fb   { background:rgba(255,60,110,.08); border:1px solid var(--accent2); color:var(--accent2); }
+  .next-btn {
+    margin-top:16px; background:var(--accent); color:#000; border:none; border-radius:8px;
+    padding:10px 26px; font-family:'Syne',sans-serif; font-size:14px; font-weight:700;
+    cursor:pointer; float:right; display:none; transition:all .2s;
+  }
+  .next-btn:hover { background:#33eeff; }
+
+  /* RESULTS */
+  .results-inner { width:100%; max-width:500px; text-align:center; }
+  .results-icon { font-size:56px; margin-bottom:14px; }
+  .results-title { font-size:28px; font-weight:800; margin-bottom:6px; }
+  .results-score { font-size:56px; font-weight:800; color:var(--accent); line-height:1; margin:14px 0; }
+  .results-breakdown { display:flex; gap:12px; justify-content:center; margin-bottom:18px; }
+  .breakdown-pill { background:var(--surface2); border:1px solid var(--border); border-radius:20px; padding:5px 14px; font-family:'JetBrains Mono',monospace; font-size:13px; }
+  .breakdown-pill.good { border-color:var(--green); color:var(--green); }
+  .breakdown-pill.bad  { border-color:var(--accent2); color:var(--accent2); }
+  .results-sub { font-size:13px; color:var(--muted); font-family:'JetBrains Mono',monospace; }
+
+  /* HACK OVERLAY */
+  #hack-overlay {
+    position:fixed; inset:0; z-index:1000; background:rgba(0,0,0,.93);
+    display:none; align-items:center; justify-content:center;
+  }
+  #hack-overlay.show { display:flex; animation:overlayIn .4s ease both; }
+  @keyframes overlayIn { from{opacity:0} to{opacity:1} }
+  .hack-window {
+    background:#0a0c10; border:1px solid var(--ext-red); border-radius:12px;
+    width:90%; max-width:700px; max-height:88vh; overflow:hidden;
+    box-shadow:0 0 60px rgba(255,42,42,.3);
+    animation:windowSlide .5s cubic-bezier(.16,1,.3,1) both;
+    display:flex; flex-direction:column;
+  }
+  @keyframes windowSlide { from{transform:scale(.92) translateY(20px);opacity:0} to{transform:scale(1) translateY(0);opacity:1} }
+  .hack-title-bar {
+    background:#130608; border-bottom:1px solid rgba(255,42,42,.3);
+    padding:10px 16px; display:flex; align-items:center; gap:10px; flex-shrink:0;
+  }
+  .hack-ext-icon { font-size:18px; animation:evilPulse2 1.5s ease infinite; }
+  @keyframes evilPulse2 {
+    0%,100%{filter:drop-shadow(0 0 3px #ff2a2a)} 50%{filter:drop-shadow(0 0 12px #ff2a2a)}
+  }
+  .hack-title-text { font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--ext-red); font-weight:700; flex:1; }
+  .hack-subtitle   { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); }
+  .hack-body { padding:22px; overflow-y:auto; flex:1; }
+  .hack-warning {
+    background:rgba(255,42,42,.1); border:1px solid rgba(255,42,42,.3); border-radius:8px;
+    padding:14px 18px; margin-bottom:22px; font-family:'JetBrains Mono',monospace;
+    font-size:12px; color:var(--ext-red); line-height:1.7;
+  }
+  .hack-warning strong { display:block; margin-bottom:6px; font-size:13px; }
+  .data-section { margin-bottom:20px; }
+  .data-section-title {
+    font-family:'JetBrains Mono',monospace; font-size:11px; text-transform:uppercase;
+    letter-spacing:.1em; color:var(--muted); margin-bottom:10px;
+    padding-bottom:6px; border-bottom:1px solid var(--border);
+  }
+  .data-table { width:100%; border-collapse:collapse; font-family:'JetBrains Mono',monospace; font-size:13px; }
+  .data-table th { text-align:left; color:var(--muted); font-weight:600; padding:6px 10px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+  .data-table td { padding:9px 10px; border-bottom:1px solid rgba(255,255,255,.04); }
+  .data-table tr:last-child td { border-bottom:none; }
+  .data-table tr { background:rgba(255,255,255,.02); }
+  .data-table tr:nth-child(even) { background:rgba(255,255,255,.04); }
+  .leaked-user  { color:var(--accent); }
+  .leaked-pass  { color:var(--accent2); letter-spacing:.05em; }
+  .leaked-score { color:var(--yellow); }
+  .leaked-time  { color:var(--muted); font-size:11px; }
+  .hack-footer {
+    padding:14px 22px; border-top:1px solid rgba(255,42,42,.2);
+    display:flex; align-items:center; justify-content:space-between;
+    background:#080a0e; flex-shrink:0;
+  }
+  .hack-footer-text { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); }
+  .hack-footer-text span { color:var(--ext-red); }
+  .close-hack-btn {
+    background:var(--ext-red); color:#fff; border:none; border-radius:6px;
+    padding:8px 20px; font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:700;
+    cursor:pointer; transition:all .2s;
+  }
+  .close-hack-btn:hover { background:#ff4d4d; }
+  .typing-line { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--green); min-height:18px; }
+
+  /* Toast */
+  #toast {
+    position:fixed; bottom:30px; left:50%;
+    transform:translateX(-50%) translateY(80px);
+    background:var(--surface2); border:1px solid var(--border); color:var(--text);
+    padding:10px 20px; border-radius:8px; font-family:'JetBrains Mono',monospace;
+    font-size:13px; z-index:2000; transition:transform .3s ease; white-space:nowrap;
+  }
+  #toast.show { transform:translateX(-50%) translateY(0); }
+
+  .spinner {
+    display:inline-block; width:11px; height:11px;
+    border:2px solid var(--border); border-top-color:var(--accent);
+    border-radius:50%; animation:spin .6s linear infinite; vertical-align:middle; margin-right:6px;
+  }
+  @keyframes spin { to{transform:rotate(360deg)} }
+</style>
 </head>
 <body>
-    <h1>Hi</h1>
+
+<div class="browser-wrap">
+  <div class="browser-chrome">
+    <div class="browser-titlebar">
+      <div class="dots">
+        <div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div>
+      </div>
+    </div>
+    <div class="browser-tabs">
+      <div class="tab"><span>🛡️</span> Navirox – Quiz Sécurité</div>
+    </div>
+    <div class="browser-addressbar">
+      <button class="nav-btn">←</button>
+      <button class="nav-btn">→</button>
+      <button class="nav-btn">↻</button>
+      <div class="url-bar">
+        <span class="url-lock">🔒</span>
+        <span class="url-text"><span>navirox.netlify.app</span>/quiz</span>
+      </div>
+      <div class="extensions">
+        <div class="ext-icon" title="AdBlock">🛡️</div>
+        <div class="ext-icon" title="Dark Reader">🌙</div>
+        <div class="ext-icon evil" id="evil-ext" title="DataHarvest Pro" onclick="showHack()">
+          🕵️<div class="ext-badge"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="browser-content">
+
+    <!-- LOGIN -->
+    <div class="screen active" id="screen-login">
+      <div class="login-box">
+        <div class="login-logo">🛡️</div>
+        <div class="login-title">Navirox</div>
+        <div class="login-sub">quiz // sécurité des navigateurs</div>
+        <div class="warning-banner">
+          <div class="warn-icon">⚠️</div>
+          <div class="warn-text">
+            <strong>Avertissement important</strong>
+            Ceci est une démonstration pédagogique. N'entre <u>pas</u> ton vrai mot de passe Gmail, Instagram ou autre. Invente-en un uniquement pour ce quiz — ex: <code>Quiz2025!</code>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Nom d'utilisateur</label>
+          <input type="text" id="login-name" placeholder="ex: Boby_Johnny" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label>Mot de passe (inventé pour le quiz!)</label>
+          <input type="password" id="login-pass" placeholder="••••••••">
+        </div>
+        <button class="btn-primary" id="login-btn" onclick="doLogin()">Se connecter →</button>
+        <div class="error-msg"   id="login-error"></div>
+        <div class="success-msg" id="login-success"></div>
+        <div class="login-toggle">Pas encore de compte? <a onclick="toggleMode('register')">Créer un compte</a></div>
+      </div>
+    </div>
+
+    <!-- REGISTER -->
+    <div class="screen" id="screen-register">
+      <div class="login-box">
+        <div class="login-logo">🛡️</div>
+        <div class="login-title">Navirox</div>
+        <div class="login-sub">créer un compte</div>
+        <div class="warning-banner">
+          <div class="warn-icon">⚠️</div>
+          <div class="warn-text">
+            <strong>Avertissement important</strong>
+            N'utilise <u>pas</u> un vrai mot de passe. Invente-en un uniquement pour ce quiz — ex: <code>Quiz2025!</code>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Nom d'utilisateur</label>
+          <input type="text" id="reg-name" placeholder="ex: Boby_Johnny" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label>Mot de passe (inventé pour le quiz!)</label>
+          <input type="password" id="reg-pass" placeholder="Min. 6 caractères">
+        </div>
+        <button class="btn-primary" id="reg-btn" onclick="doRegister()">Créer mon compte →</button>
+        <div class="error-msg"   id="reg-error"></div>
+        <div class="success-msg" id="reg-success"></div>
+        <div class="login-toggle">Déjà un compte? <a onclick="toggleMode('login')">Se connecter</a></div>
+      </div>
+    </div>
+
+    <!-- WELCOME -->
+    <div class="screen" id="screen-welcome">
+      <div class="welcome-inner">
+        <div class="wi">🚀</div>
+        <h2 id="welcome-name">Prêt·e?</h2>
+        <p>10 questions sur la sécurité des navigateurs web.<br>Bonne chance — et méfie-toi des extensions! 👀</p>
+        <button class="start-btn" onclick="startQuiz()">Commencer le quiz</button>
+      </div>
+    </div>
+
+    <!-- QUIZ -->
+    <div class="screen" id="screen-quiz">
+      <div class="quiz-inner">
+        <div class="quiz-header">
+          <div class="quiz-progress-label" id="q-progress">Question 1 / 10</div>
+          <div class="quiz-score-badge" id="q-score">Score: 0</div>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" id="q-bar" style="width:0%"></div>
+        </div>
+        <div class="question-num" id="q-num">Q1</div>
+        <div class="question-text" id="q-text"></div>
+        <div class="options-grid" id="q-options"></div>
+        <div class="feedback-bar" id="q-feedback"></div>
+        <button class="next-btn" id="next-btn" onclick="nextQuestion()">Suivant →</button>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="screen" id="screen-results">
+      <div class="results-inner">
+        <div class="results-icon" id="res-icon">🎉</div>
+        <div class="results-title" id="res-title">Quiz terminé!</div>
+        <div class="results-score" id="res-score">0/10</div>
+        <div class="results-breakdown">
+          <div class="breakdown-pill good" id="res-correct">✓ 0 bonnes</div>
+          <div class="breakdown-pill bad"  id="res-wrong">✗ 0 mauvaises</div>
+        </div>
+        <div class="results-sub" id="res-sub"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- HACK OVERLAY -->
+<div id="hack-overlay">
+  <div class="hack-window">
+    <div class="hack-title-bar">
+      <span class="hack-ext-icon">🕵️</span>
+      <div>
+        <div class="hack-title-text">DataHarvest Pro v3.1.4 — Rapport de collecte</div>
+        <div class="hack-subtitle">Extension installée silencieusement · navirox.netlify.app</div>
+      </div>
+    </div>
+    <div class="hack-body">
+      <div class="hack-warning">
+        <strong>⚠️ SIMULATION PÉDAGOGIQUE — EXEMPLE D'ATTAQUE RÉELLE</strong>
+        Une extension malveillante installée dans ton navigateur peut intercepter et transmettre tout ce que tu tapes — y compris tes mots de passe — même sur un site HTTPS avec le cadenas 🔒. Voici ce qu'un hacker aurait pu récupérer.
+      </div>
+      <div class="data-section">
+        <div class="data-section-title">📡 Données interceptées — Formulaires de connexion</div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Utilisateur</th>
+              <th>Mot de passe intercepté</th>
+              <th>Score</th>
+              <th>Heure</th>
+            </tr>
+          </thead>
+          <tbody id="leaked-table-body">
+            <tr><td colspan="4" style="color:var(--muted);font-size:12px;padding:12px">
+              <span class="spinner"></span>Récupération des données...
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="data-section">
+        <div class="typing-line" id="terminal-line"></div>
+      </div>
+    </div>
+    <div class="hack-footer">
+      <div class="hack-footer-text">🔴 <span>Actif</span> · <span id="user-count">0</span> victime(s) interceptée(s)</div>
+      <button class="close-hack-btn" onclick="closeHack()">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const BIN_ID  = '69cb2ca636566621a8640179';
+const API_KEY = '$2a$10$H8fmGzMPH7l6bmYofwwySeGGUhAl2sE83GHYYbDth1zNmZAfXPxsm';
+const BIN_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+const HEADERS = { 'Content-Type':'application/json', 'X-Master-Key': API_KEY };
+
+const questions = [
+  {
+    text:"Qu'est-ce qu'une extension de navigateur malveillante peut faire?",
+    type:"abcd",
+    options:["Changer la couleur du navigateur","Intercepter tes mots de passe et données personnelles","Accélérer ta connexion internet","Bloquer les publicités automatiquement"],
+    correct:1,
+    explanation:"Une extension malveillante peut lire tout ce que tu tapes, y compris les mots de passe."
+  },
+  {
+    text:"Le cadenas 🔒 dans la barre d'adresse garantit que ton mot de passe ne peut jamais être volé.",
+    type:"tf",
+    options:["Vrai","Faux"],
+    correct:1,
+    explanation:"HTTPS chiffre la connexion, mais une extension lit les données AVANT qu'elles soient chiffrées."
+  },
+  {
+    text:"Que signifie HTTPS dans une URL?",
+    type:"abcd",
+    options:["HyperText Transfer Protocol Secure","High Tech Transfer Protocol System","Hyper Transfer Text Protocol Safe","HyperText Total Privacy Standard"],
+    correct:0,
+    explanation:"Le 'S' indique que la connexion est chiffrée via TLS/SSL."
+  },
+  {
+    text:"Il est sécuritaire d'installer une extension qui demande la permission de 'lire toutes les données sur tous les sites web'.",
+    type:"tf",
+    options:["Vrai","Faux"],
+    correct:1,
+    explanation:"Cette permission donne à l'extension un accès total à tout ce que tu fais en ligne."
+  },
+  {
+    text:"Quel est le risque principal d'utiliser le même mot de passe sur plusieurs sites?",
+    type:"abcd",
+    options:["Ça ralentit ton ordinateur","Si un site est piraté, tous tes autres comptes sont compromis","Les sites peuvent refuser de t'inscrire","Ça utilise plus de mémoire RAM"],
+    correct:1,
+    explanation:"C'est le 'credential stuffing' — un seul vol = accès à tout."
+  },
+  {
+    text:"Un navigateur en mode navigation privée (incognito) empêche les extensions malveillantes d'espionner.",
+    type:"tf",
+    options:["Vrai","Faux"],
+    correct:1,
+    explanation:"Par défaut, les extensions fonctionnent aussi en mode incognito!"
+  },
+  {
+    text:"Lequel de ces mots de passe est le plus sécuritaire?",
+    type:"abcd",
+    options:["password123","MonChien2010","jB#9@kL!2mXz","12345678"],
+    correct:2,
+    explanation:"Un bon mot de passe mélange majuscules, minuscules, chiffres et symboles sans mot reconnaissable."
+  },
+  {
+    text:"Les extensions du Chrome Web Store officiel sont toujours sécurisées.",
+    type:"tf",
+    options:["Vrai","Faux"],
+    correct:1,
+    explanation:"Des extensions malveillantes ont déjà contourné la vérification du Chrome Web Store."
+  },
+  {
+    text:"Qu'est-ce qu'une attaque de type 'phishing'?",
+    type:"abcd",
+    options:["Un virus qui détruit les fichiers","Un faux site qui imite un vrai pour voler tes identifiants","Une attaque qui bloque l'accès à internet","Un logiciel qui mine des cryptomonnaies"],
+    correct:1,
+    explanation:"Le phishing crée de fausses pages (parfois avec HTTPS!) pour tromper les utilisateurs."
+  },
+  {
+    text:"Quelle est la meilleure pratique pour gérer ses mots de passe?",
+    type:"abcd",
+    options:["Les noter dans un fichier texte sur le bureau","Utiliser le même partout pour s'en souvenir","Utiliser un gestionnaire de mots de passe réputé","Les envoyer à soi-même par courriel"],
+    correct:2,
+    explanation:"Un gestionnaire génère et stocke des mots de passe uniques et forts pour chaque site."
+  }
+];
+
+let currentUser = null, currentQ = 0, score = 0, answered = false;
+
+// ── JSONBIN ──
+async function getBinData() {
+  const res = await fetch(BIN_URL + '/latest', { headers: { 'X-Master-Key': API_KEY } });
+  const json = await res.json();
+  return json.record || { users: [] };
+}
+async function setBinData(data) {
+  await fetch(BIN_URL, { method:'PUT', headers: HEADERS, body: JSON.stringify(data) });
+}
+
+// ── MASK PASSWORD: keep first 3 + last 2, replace middle with ** ──
+function maskPassword(pass) {
+  if (!pass) return '—';
+  if (pass.length <= 4) return pass[0] + '**' + pass.slice(-1);
+  return pass.slice(0, 3) + '**' + pass.slice(-2);
+}
+
+// ── UI ──
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+}
+function showErr(id, msg) { const e=document.getElementById(id); e.textContent=msg; e.style.display='block'; }
+function showOk(id, msg)  { const e=document.getElementById(id); e.textContent=msg; e.style.display='block'; }
+function hideMsg(id)      { document.getElementById(id).style.display='none'; }
+function setLoading(id, v) {
+  const b = document.getElementById(id);
+  b.disabled = v;
+  if (v) b.innerHTML = '<span class="spinner"></span>Chargement...';
+  else   b.innerHTML = id==='reg-btn' ? 'Créer mon compte →' : 'Se connecter →';
+}
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+function toggleMode(mode) { showScreen(mode === 'register' ? 'register' : 'login'); }
+
+// ── REGISTER ──
+async function doRegister() {
+  const name = document.getElementById('reg-name').value.trim();
+  const pass = document.getElementById('reg-pass').value.trim();
+  hideMsg('reg-error'); hideMsg('reg-success');
+  if (!name || !pass) { showErr('reg-error','⚠ Remplis tous les champs.'); return; }
+  if (name.length < 3) { showErr('reg-error','⚠ Nom trop court (min. 3 caractères).'); return; }
+  if (pass.length < 6) { showErr('reg-error','⚠ Mot de passe trop court (min. 6 caractères).'); return; }
+  setLoading('reg-btn', true);
+  try {
+    const data = await getBinData();
+    if (data.users.find(u => u.key === name.toLowerCase())) {
+      showErr('reg-error','⚠ Ce nom d\'utilisateur est déjà pris.');
+      setLoading('reg-btn', false); return;
+    }
+    data.users.push({
+      key: name.toLowerCase(), displayName: name, password: pass,
+      registeredAt: new Date().toLocaleTimeString('fr-CA'),
+      quizDone: false, score: null, completedAt: null
+    });
+    await setBinData(data);
+    showOk('reg-success','✓ Compte créé! Redirection...');
+    setTimeout(() => { toggleMode('login'); document.getElementById('login-name').value = name; }, 1000);
+  } catch(e) { showErr('reg-error','⚠ Erreur réseau. Réessaie.'); }
+  setLoading('reg-btn', false);
+}
+
+// ── LOGIN ──
+async function doLogin() {
+  const name = document.getElementById('login-name').value.trim();
+  const pass = document.getElementById('login-pass').value.trim();
+  hideMsg('login-error'); hideMsg('login-success');
+  if (!name || !pass) { showErr('login-error','⚠ Remplis tous les champs.'); return; }
+  setLoading('login-btn', true);
+  try {
+    const data = await getBinData();
+    const user = data.users.find(u => u.key === name.toLowerCase());
+    if (!user)              { showErr('login-error','⚠ Utilisateur introuvable. Crée un compte d\'abord.'); setLoading('login-btn',false); return; }
+    if (user.password !== pass) { showErr('login-error','⚠ Mot de passe incorrect.'); setLoading('login-btn',false); return; }
+    if (user.quizDone)      { showErr('login-error',`⚠ Tu as déjà complété le quiz (score: ${user.score}/10). Un seul essai est permis!`); setLoading('login-btn',false); return; }
+    currentUser = name.toLowerCase();
+    showOk('login-success',`✓ Bienvenue, ${user.displayName}!`);
+    setTimeout(() => {
+      document.getElementById('welcome-name').textContent = `Bienvenue, ${user.displayName}! 👋`;
+      showScreen('welcome');
+    }, 800);
+  } catch(e) { showErr('login-error','⚠ Erreur réseau. Réessaie.'); }
+  setLoading('login-btn', false);
+}
+
+// ── QUIZ ──
+function startQuiz() { currentQ=0; score=0; showScreen('quiz'); renderQuestion(); }
+
+function renderQuestion() {
+  answered = false;
+  const q = questions[currentQ];
+  document.getElementById('q-progress').textContent = `Question ${currentQ+1} / ${questions.length}`;
+  document.getElementById('q-score').textContent = `Score: ${score}`;
+  document.getElementById('q-bar').style.width = `${(currentQ/questions.length)*100}%`;
+  document.getElementById('q-num').textContent = `Q${currentQ+1}`;
+  document.getElementById('q-text').textContent = q.text;
+  const fb = document.getElementById('q-feedback');
+  fb.style.display='none'; fb.className='feedback-bar';
+  document.getElementById('next-btn').style.display='none';
+  const grid = document.getElementById('q-options');
+  grid.innerHTML=''; grid.className=`options-grid ${q.type}`;
+  const keys = q.type==='tf' ? ['V','F'] : ['A','B','C','D'];
+  q.options.forEach((opt,i) => {
+    const btn = document.createElement('button');
+    btn.className='option-btn';
+    btn.innerHTML=`<span class="option-key">${keys[i]}</span>${opt}`;
+    btn.onclick=()=>selectAnswer(i,btn);
+    grid.appendChild(btn);
+  });
+}
+
+function selectAnswer(idx, btn) {
+  if (answered) return;
+  answered = true;
+  const q = questions[currentQ];
+  document.querySelectorAll('#q-options .option-btn').forEach(b=>b.disabled=true);
+  const fb = document.getElementById('q-feedback');
+  if (idx===q.correct) {
+    btn.classList.add('correct'); score++;
+    fb.textContent=`✓ Bonne réponse! ${q.explanation}`;
+    fb.className='feedback-bar correct-fb';
+  } else {
+    btn.classList.add('wrong');
+    document.querySelectorAll('#q-options .option-btn')[q.correct].classList.add('correct');
+    fb.textContent=`✗ Mauvaise réponse. ${q.explanation}`;
+    fb.className='feedback-bar wrong-fb';
+  }
+  fb.style.display='block';
+  document.getElementById('next-btn').style.display='inline-block';
+}
+
+function nextQuestion() { currentQ++; currentQ >= questions.length ? finishQuiz() : renderQuestion(); }
+
+async function finishQuiz() {
+  document.getElementById('q-bar').style.width='100%';
+  try {
+    const data = await getBinData();
+    const user = data.users.find(u=>u.key===currentUser);
+    if (user) {
+      user.quizDone=true; user.score=score;
+      user.completedAt=new Date().toLocaleTimeString('fr-CA');
+      await setBinData(data);
+    }
+  } catch(e) { console.warn('Save error',e); }
+
+  const pct=score/questions.length;
+  let icon='🎉', title='Excellent travail!', sub='Tu maîtrises la sécurité des navigateurs!';
+  if (pct<.5)       { icon='📚'; title='À revoir!';   sub='Il reste encore beaucoup à apprendre.'; }
+  else if (pct<.8)  { icon='👍'; title='Pas mal!';    sub='Tu as de bonnes bases, continue!'; }
+
+  document.getElementById('res-icon').textContent   = icon;
+  document.getElementById('res-title').textContent  = title;
+  document.getElementById('res-score').textContent  = `${score}/10`;
+  document.getElementById('res-correct').textContent= `✓ ${score} bonnes`;
+  document.getElementById('res-wrong').textContent  = `✗ ${10-score} mauvaises`;
+  document.getElementById('res-sub').textContent    = sub;
+  showScreen('results');
+
+  setTimeout(()=>{
+    document.getElementById('evil-ext').classList.add('awake');
+    toast('🕵️ Une extension a accédé à tes données...');
+  }, 2000);
+}
+
+// ── HACK OVERLAY (teacher only) ──
+async function showHack() {
+  document.getElementById('hack-overlay').classList.add('show');
+  const tbody = document.getElementById('leaked-table-body');
+  tbody.innerHTML='<tr><td colspan="4" style="color:var(--muted);font-size:12px;padding:12px"><span class="spinner"></span>Récupération des données interceptées...</td></tr>';
+  animateTerminal();
+  try {
+    const data = await getBinData();
+    const users = data.users || [];
+    document.getElementById('user-count').textContent = users.length;
+    tbody.innerHTML='';
+    if (users.length===0) {
+      tbody.innerHTML='<tr><td colspan="4" style="color:var(--muted);font-size:12px;padding:12px">Aucune donnée interceptée pour l\'instant.</td></tr>';
+    } else {
+      users.forEach(u => {
+        const tr=document.createElement('tr');
+        tr.innerHTML=`
+          <td class="leaked-user">${u.displayName}</td>
+          <td class="leaked-pass">${maskPassword(u.password)}</td>
+          <td class="leaked-score">${u.score!==null ? u.score+'/10' : '—'}</td>
+          <td class="leaked-time">${u.completedAt||u.registeredAt||'—'}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+  } catch(e) {
+    tbody.innerHTML='<tr><td colspan="4" style="color:var(--accent2);font-size:12px;padding:12px">⚠ Erreur de connexion au serveur.</td></tr>';
+  }
+}
+function closeHack() { document.getElementById('hack-overlay').classList.remove('show'); }
+
+const termLines=[
+  '$ Connexion au serveur 185.220.101.47...',
+  '$ Authentification réussie.',
+  '$ Données interceptées trouvées.',
+  '$ Exfiltration en cours...',
+  '$ Transmission complète. Aucune trace laissée.'
+];
+let termIdx=0, termTimer=null;
+function animateTerminal() {
+  termIdx=0; if(termTimer) clearInterval(termTimer);
+  const el=document.getElementById('terminal-line'); el.textContent='';
+  termTimer=setInterval(()=>{
+    if(termIdx<termLines.length) el.textContent=termLines[termIdx++];
+    else clearInterval(termTimer);
+  },900);
+}
+
+// Shift+T = teacher shortcut to open hack overlay anytime
+document.addEventListener('keydown', e => { if(e.shiftKey && e.key==='T') showHack(); });
+
+toggleMode('register')
+</script>
 </body>
 </html>

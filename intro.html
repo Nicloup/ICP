@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Navirox – Secure Access</title>
+
+<style>
+body {
+  margin:0;
+  background:#05070c;
+  color:#fff;
+  font-family: "JetBrains Mono", monospace;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  height:100vh;
+  overflow:hidden;
+}
+
+/* LOGIN SCREEN */
+#auth {
+  text-align:center;
+}
+
+input {
+  padding:12px;
+  border-radius:6px;
+  border:none;
+  outline:none;
+  margin-top:10px;
+  background:#111;
+  color:#fff;
+  font-family:inherit;
+}
+
+button {
+  margin-top:10px;
+  padding:10px 20px;
+  background:#00e5ff;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+  font-weight:bold;
+}
+
+#error {
+  color:#ff3c6e;
+  margin-top:10px;
+  display:none;
+}
+
+/* INTRO */
+#intro {
+  display:none;
+  text-align:center;
+}
+
+.title {
+  font-size:34px;
+  color:#ff3c6e;
+  margin-bottom:20px;
+}
+
+.subtitle {
+  font-size:16px;
+  color:#ffd600;
+  margin-bottom:20px;
+}
+
+.loader {
+  font-size:14px;
+  color:#00ff88;
+}
+
+/* DASH FRAME */
+#dashFrame {
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100%;
+  border:none;
+  display:none;
+}
+</style>
+</head>
+
+<body>
+
+<!-- 🔐 AUTH -->
+<div id="auth">
+  <h2>🔒 Accès sécurisé</h2>
+  <p>Entrer le code de présentation</p>
+  <input type="password" id="codeInput" placeholder="Code...">
+  <br>
+  <button onclick="checkCode()">Valider</button>
+  <div id="error">Code incorrect</div>
+</div>
+
+<!-- 🎬 INTRO -->
+<div id="intro">
+  <div class="title">⚠️ Et si une extension avait accès à vos données...</div>
+  <div class="subtitle" id="subtitle">Analyse du navigateur en cours...</div>
+  <div class="loader" id="loader">Initialisation...</div>
+</div>
+
+<!-- 📡 DASH -->
+<iframe id="dashFrame"></iframe>
+
+<script>
+const SECRET_CODE = "navirox123"; // 🔥 change this
+
+function checkCode() {
+  const input = document.getElementById("codeInput").value;
+
+  if (input === SECRET_CODE) {
+    document.getElementById("auth").style.display = "none";
+    startIntro();
+  } else {
+    document.getElementById("error").style.display = "block";
+  }
+}
+
+function startIntro() {
+  document.getElementById("intro").style.display = "block";
+
+  const steps = [
+    "Scan des extensions...",
+    "Analyse des permissions...",
+    "Accès aux données...",
+    "Extraction des identifiants...",
+    "Connexion externe...",
+    "Transmission..."
+  ];
+
+  let i = 0;
+  const loader = document.getElementById("loader");
+  const subtitle = document.getElementById("subtitle");
+
+  function nextStep() {
+    if (i < steps.length) {
+      loader.textContent = steps[i++];
+      setTimeout(nextStep, 1000);
+    } else {
+      subtitle.textContent = "Comportement suspect détecté...";
+      loader.textContent = "Accès confirmé.";
+
+      setTimeout(() => {
+        launchDash();
+      }, 2000);
+    }
+  }
+
+  setTimeout(nextStep, 2000);
+}
+
+function launchDash() {
+  document.getElementById("intro").style.display = "none";
+
+  const frame = document.getElementById("dashFrame");
+  frame.src = "dash.html";
+  frame.style.display = "block";
+}
+</script>
+
+<script>
+    let unlocked = false;
+
+// listen for Shift + R
+document.addEventListener("keydown", (e) => {
+  if (e.shiftKey && e.key.toLowerCase() === "r") {
+    unlocked = true;
+    document.getElementById("auth").style.display = "block";
+  }
+});
+
+// hide auth by default
+document.getElementById("auth").style.display = "none";
+
+// auto-kick after 5 seconds if not unlocked
+setTimeout(() => {
+  if (!unlocked) {
+    document.body.innerHTML = "";
+    
+    // try to close
+    window.close();
+
+    // fallback if close fails
+    window.location.href = "about:blank";
+  }
+}, 3000);
+</script>
+
+</body>
+</html>
